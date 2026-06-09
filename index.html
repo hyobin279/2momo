@@ -1,0 +1,963 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>동화 속 감정 마법 탐험대</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Nanum+Gothic:wght@700;800&display=swap" rel="stylesheet">
+  
+  <!-- MediaPipe Face Mesh CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+
+  <style>
+    body {
+      font-family: 'Nanum Gothic', sans-serif;
+    }
+    .kids-font {
+      font-family: 'Gaegu', cursive;
+    }
+    .mirror {
+      transform: scaleX(-1);
+    }
+    @keyframes bounce-gentle {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    .character-bounce {
+      animation: bounce-gentle 2s infinite ease-in-out;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.5; }
+      50% { transform: scale(1.03); opacity: 0.8; }
+      100% { transform: scale(0.95); opacity: 0.5; }
+    }
+    .ring-pulse {
+      animation: pulse-ring 2s infinite ease-in-out;
+    }
+    /* 충전 완료 시 반짝임 */
+    @keyframes charge-glow {
+      0%, 100% { filter: drop-shadow(0 0 2px rgba(236, 72, 153, 0.4)); }
+      50% { filter: drop-shadow(0 0 12px rgba(236, 72, 153, 0.8)); }
+    }
+    .glow-active {
+      animation: charge-glow 1s infinite;
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-b from-[#FFF5F5] via-[#FFF0F5] to-[#E8F0FE] h-screen w-screen overflow-hidden text-[#4A3B32] flex flex-col kids-font select-none">
+
+  <!-- 1. 귀여운 헤더 (높이 최소화) -->
+  <header class="bg-white/80 backdrop-blur-md shadow-sm border-b border-pink-100 flex-shrink-0">
+    <div class="max-w-7xl mx-auto px-4 py-2 flex items-center justify-between">
+      <div class="flex items-center space-x-2">
+        <div class="bg-gradient-to-r from-pink-400 to-yellow-300 p-1.5 rounded-xl shadow-sm text-white">
+          <span class="text-lg">✨</span>
+        </div>
+        <div>
+          <h1 class="kids-font text-xl md:text-2xl font-bold text-pink-600 tracking-wide leading-none">감정 마법 탐험대</h1>
+          <p class="text-[9px] text-purple-400 font-extrabold uppercase tracking-widest mt-0.5">i-Mirror Kids Adventure</p>
+        </div>
+      </div>
+
+      <!-- 요정 점수판 -->
+      <div class="flex items-center space-x-2 text-sm">
+        <div class="bg-pink-100 px-3 py-0.5 rounded-full border border-pink-200 flex items-center space-x-1">
+          <span class="text-xs font-bold text-pink-600">내 보물:</span>
+          <span id="gameScore" class="font-bold text-pink-800 text-sm">0</span>
+        </div>
+        <div class="bg-yellow-100 px-3 py-0.5 rounded-full border border-yellow-200 flex items-center space-x-1">
+          <span class="text-amber-500">⭐️</span>
+          <span id="starCount" class="font-bold text-amber-700 text-sm">0</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 2. 심플 이모지 네비게이터 -->
+  <div class="bg-purple-600 text-white py-1 flex-shrink-0 shadow-inner">
+    <div class="max-w-xl mx-auto px-4 flex items-center justify-between text-sm font-bold">
+      <div id="stepIndicator1" class="flex items-center space-x-1 text-yellow-300 transition-all scale-105">
+        <span class="w-4 h-4 rounded-full bg-yellow-400 text-purple-950 flex items-center justify-center text-[10px] font-bold">1</span>
+        <span>표정 따라하기</span>
+      </div>
+      <div class="text-purple-300 text-xs">🎈</div>
+      <div id="stepIndicator2" class="flex items-center space-x-1 text-purple-200 transition-all">
+        <span class="w-4 h-4 rounded-full bg-purple-800 text-purple-200 flex items-center justify-center text-[10px] font-bold">2</span>
+        <span>친구 마음 공감</span>
+      </div>
+      <div class="text-purple-300 text-xs">🎈</div>
+      <div id="stepIndicator3" class="flex items-center space-x-1 text-purple-200 transition-all">
+        <span class="w-4 h-4 rounded-full bg-purple-800 text-purple-200 flex items-center justify-center text-[10px] font-bold">3</span>
+        <span>심술이 웃기기</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 원스크린 메인 레이아웃 (스크롤 발생 원천 봉쇄) -->
+  <main class="flex-1 min-h-0 w-full max-w-7xl mx-auto p-3 grid grid-cols-1 md:grid-cols-12 gap-3">
+    
+    <!-- [좌측] 동화 요정 & 스토리 박스 (md:col-span-5) -->
+    <section class="md:col-span-5 flex flex-col space-y-2.5 min-h-0 h-full">
+      
+      <!-- 요정 말상자 (TTS 오류로 인한 대기 버그 해결) -->
+      <div class="bg-white p-3 rounded-2xl shadow-sm border border-pink-100 flex-shrink-0 ring-pulse">
+        <div class="flex items-center space-x-3">
+          <div class="w-12 h-12 bg-gradient-to-tr from-pink-300 to-yellow-200 rounded-2xl flex items-center justify-center text-3xl shadow-sm character-bounce flex-shrink-0">
+            🧚‍♀️
+          </div>
+          <div class="flex-1 min-h-0">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] bg-pink-100 text-pink-700 px-2 py-0.5 rounded-full font-bold">도우미 요정 퐁이</span>
+              <button onclick="speakCurrentContext()" class="bg-pink-500 hover:bg-pink-600 text-white px-2.5 py-0.5 rounded-full text-xs font-bold flex items-center space-x-1 shadow-sm transition-all">
+                <i class="fa-solid fa-volume-high text-[10px]"></i>
+                <span class="text-xs">소리 듣기</span>
+              </button>
+            </div>
+            <p id="ttsStatus" class="text-xs text-gray-500 truncate mt-0.5">안녕! 나를 따라 기분 좋은 마법을 지어볼래?</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 동화 스토리 미션 보드 -->
+      <div class="bg-white p-4 rounded-3xl shadow-md border-4 border-pink-200 flex-1 min-h-0 flex flex-col justify-between overflow-hidden relative">
+        <div class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-3">
+          
+          <!-- [1단계] 표정 연습 -->
+          <div id="stage1-content" class="space-y-3">
+            <div>
+              <span class="text-xs font-bold text-indigo-500 uppercase tracking-widest block">1단계: 표정 흉내내기</span>
+              <h3 id="s1Heading" class="kids-font text-2xl md:text-3xl text-gray-800 leading-tight font-bold">"😊 기쁨이 표정을 따라해봐요!"</h3>
+              <p id="s1Tip" class="text-xs text-gray-500 mt-1 leading-relaxed">입꼬리를 위로 슥 올려서 이쁜 미소를 보여주세요!</p>
+            </div>
+            
+            <!-- 아기자기한 감정선택 버튼 -->
+            <div class="grid grid-cols-4 gap-1.5 pt-1 max-w-sm">
+              <button onclick="selectPracticeEmotion(0)" class="s1-btn p-1.5 bg-indigo-50 rounded-xl text-center border-2 border-indigo-400 transition-all flex flex-col items-center shadow-inner">
+                <span class="text-2xl">😊</span>
+                <span class="kids-font text-xs font-bold text-gray-700 mt-0.5">기쁨이</span>
+              </button>
+              <button onclick="selectPracticeEmotion(1)" class="s1-btn p-1.5 bg-gray-50 rounded-xl text-center border border-gray-200 transition-all flex flex-col items-center">
+                <span class="text-2xl">😢</span>
+                <span class="kids-font text-xs font-bold text-gray-700 mt-0.5">슬픔이</span>
+              </button>
+              <button onclick="selectPracticeEmotion(2)" class="s1-btn p-1.5 bg-gray-50 rounded-xl text-center border border-gray-200 transition-all flex flex-col items-center">
+                <span class="text-2xl">😡</span>
+                <span class="kids-font text-xs font-bold text-gray-700 mt-0.5">화남이</span>
+              </button>
+              <button onclick="selectPracticeEmotion(3)" class="s1-btn p-1.5 bg-gray-50 rounded-xl text-center border border-gray-200 transition-all flex flex-col items-center">
+                <span class="text-2xl">😲</span>
+                <span class="kids-font text-xs font-bold text-gray-700 mt-0.5">놀람이</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- [2단계] 공감 상황 퀴즈 -->
+          <div id="stage2-content" class="hidden space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-pink-500 uppercase tracking-widest block">2단계: 공감 상황실</span>
+              <span id="s2QuizIndexLabel" class="bg-pink-100 text-pink-700 px-2 py-0.5 rounded-full text-[10px] font-bold">1번 상황</span>
+            </div>
+            
+            <div class="bg-[#FFF0F5] p-3 rounded-xl border border-pink-100 shadow-sm">
+              <div class="flex items-center space-x-2 mb-1">
+                <span id="s2ScenarioEmoji" class="text-3xl">🧸💦</span>
+                <span class="text-xs font-bold text-pink-600">무슨 일일까요?</span>
+              </div>
+              <p id="s2ScenarioText" class="kids-font text-sm md:text-base font-bold text-gray-700 leading-normal">
+                친구가 아주 아끼던 곰인형이 고장났대요...
+              </p>
+            </div>
+
+            <div class="space-y-0.5">
+              <p class="text-[10px] text-purple-400 font-bold uppercase tracking-wider">미션</p>
+              <h4 id="s2QuestionText" class="kids-font text-sm md:text-base font-bold text-purple-900 leading-normal">
+                슬퍼하는 친구의 마음에 알맞게 공감하는 표정(😢)을 거울에 비춰줄까요?
+              </h4>
+            </div>
+            
+            <div class="pt-1">
+              <button onclick="nextS2Quiz()" class="w-full py-1 bg-pink-500 hover:bg-pink-600 text-white rounded-xl text-xs font-bold transition-all shadow-sm">
+                다른 이야기로 넘어가기 👉
+              </button>
+            </div>
+          </div>
+
+          <!-- [3단계] 최종 보스전 -->
+          <div id="stage3-content" class="hidden space-y-2">
+            <span class="text-xs font-bold text-purple-500 uppercase tracking-widest block">3단계: 마지막 관문!</span>
+            <div class="flex items-center justify-between">
+              <h3 class="kids-font text-xl font-bold text-gray-800">심술쟁이 괴물 '뚱이' 웃기기!</h3>
+              <span class="text-3xl animate-bounce">👾</span>
+            </div>
+            <p class="text-xs text-gray-500 leading-normal">
+              심술을 부리는 뚱이를 행복하게 만들기 위해 카메라 앞에서 **환하게 웃는 얼굴(😊)**을 보여주세요!
+            </p>
+
+            <!-- 보스 HP 판넬 -->
+            <div class="bg-slate-800 rounded-xl p-2 text-white shadow-sm">
+              <div class="flex justify-between text-[10px] font-bold mb-1">
+                <span>👾 뚱이의 우울 방어막</span>
+                <span id="bossHpLabel">100 / 100 HP</span>
+              </div>
+              <div class="w-full bg-slate-700 rounded-full h-2.5 p-[1px]">
+                <div id="bossHpBar" class="bg-gradient-to-r from-red-400 to-pink-500 h-full rounded-full transition-all duration-300" style="width: 100%"></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 하단 컨트롤 영역 -->
+        <div class="border-t border-pink-100 pt-2 flex items-center justify-between text-[11px] text-gray-400">
+          <span>✨ 표정을 유지하면 마법 구슬이 채워져요!</span>
+          <button onclick="forceNextStage()" class="bg-purple-100 hover:bg-purple-200 text-purple-700 px-2.5 py-0.5 rounded-lg font-bold text-[11px] transition-all">
+            다음 단계 ⭐️
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- [우측] 카메라 뷰 & 스마트 마법구슬 충전바 (md:col-span-7) -->
+    <section class="md:col-span-7 flex flex-col space-y-2.5 min-h-0 h-full">
+      
+      <!-- 웹캠 촬영 화면 -->
+      <div class="bg-white p-3 rounded-3xl shadow-md border-2 border-pink-100 flex-1 min-h-0 flex flex-col justify-between">
+        
+        <div class="flex items-center justify-between mb-1 text-xs">
+          <span id="cameraStatus" class="font-bold text-gray-400 flex items-center">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-green-400 mr-2 animate-pulse"></span>
+            카메라 탐지 작동 중
+          </span>
+          <div class="bg-pink-100 border border-pink-200 px-3 py-0.5 rounded-full text-pink-700 font-bold text-xs">
+            동조 지수: <span id="realtimeMatchPercent" class="font-bold text-pink-900 text-xs">0%</span>
+          </div>
+        </div>
+
+        <!-- 미러 비디오 화면 (Flex 비율 조정) -->
+        <div class="relative rounded-2xl overflow-hidden flex-1 min-h-0 aspect-video bg-pink-50/50 border-4 border-pink-200/60 flex items-center justify-center">
+          
+          <video id="webcam" class="absolute w-full h-full object-cover mirror pointer-events-none" autoplay playsinline muted></video>
+          <canvas id="meshCanvas" class="absolute w-full h-full object-cover mirror pointer-events-none"></canvas>
+          
+          <!-- 실시간 마법 구슬 충전 이펙트 (카운트다운 대체) -->
+          <div id="chargingContainer" class="absolute bottom-3 right-3 bg-white/90 px-3 py-1.5 rounded-2xl border border-pink-200 flex items-center space-x-2 shadow-md transition-all duration-300 transform scale-90 z-30">
+            <span class="text-base animate-pulse">🔮</span>
+            <div class="text-left leading-none">
+              <span class="text-[9px] text-gray-400 font-bold block">마법 충전중</span>
+              <span id="chargeLabel" class="text-xs font-black text-pink-600">0%</span>
+            </div>
+          </div>
+
+          <!-- 카메라 연결 수락 시작판 -->
+          <div id="cameraLoader" class="absolute inset-0 bg-[#FFF0F5] text-[#4A3B32] flex flex-col items-center justify-center space-y-3 p-4 text-center z-20">
+            <div class="w-10 h-10 bg-white rounded-full flex items-center justify-center text-2xl shadow-sm animate-bounce">
+              📸
+            </div>
+            <div>
+              <p class="font-bold text-sm text-pink-600">얼굴 거울을 켜보아요!</p>
+              <p class="text-[11px] text-gray-400 mt-0.5">상단에 나타나는 요청 권한을 꼭 허락해 주세요.</p>
+            </div>
+            <button onclick="requestCameraInit()" class="px-5 py-2 bg-gradient-to-r from-pink-500 to-yellow-400 text-white rounded-full text-xs font-bold shadow-md transition-all active:scale-95">
+              카메라 시작하기 🎈
+            </button>
+          </div>
+
+          <!-- 폭죽 효과 -->
+          <canvas id="confettiCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-30"></canvas>
+
+          <!-- 미션 성공 오버레이 -->
+          <div id="successOverlay" class="absolute inset-0 bg-emerald-500/85 backdrop-blur-xs text-white flex flex-col items-center justify-center opacity-0 pointer-events-none transition-all duration-500 z-40">
+            <div class="text-center p-4 scale-75 transform transition-all duration-500" id="successCard">
+              <div class="w-14 h-14 bg-white text-emerald-500 rounded-full flex items-center justify-center text-3xl mx-auto shadow-md mb-2 animate-bounce">
+                🎉
+              </div>
+              <h4 class="kids-font text-2xl mb-0.5 text-white font-bold">마법 시전 성공!</h4>
+              <p class="text-xs font-bold text-emerald-100">우와! 완벽한 마법이었어요!</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 실시간 마법 구슬 충전 진척도 프로그레스 바 -->
+        <div class="mt-2.5 bg-[#FFF5F5] border border-pink-100 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1 text-xs">
+            <span class="font-bold text-gray-500 flex items-center">
+              ⭐️ 60% 이상 예쁜 미소 표정을 유지하면 마법 게이지가 차올라요!
+            </span>
+            <span id="progressBarLabel" class="font-bold text-pink-600">0%</span>
+          </div>
+          <div class="w-full bg-pink-100 rounded-full h-4 overflow-hidden p-[1.5px] relative">
+            <!-- 실시간 동조율 바 -->
+            <div id="matchProgressBar" class="bg-gradient-to-r from-pink-400 to-yellow-300 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+            
+            <!-- 60% 합격점 하트 지표 가이드라인 -->
+            <div class="absolute inset-y-0 left-[60%] w-0.5 bg-pink-500 z-10 flex items-center">
+              <span class="text-[9px] -mt-0.5 absolute -translate-x-1.5 bg-pink-500 text-white rounded-full p-0.5">❤️</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- 수동 가이드 알림창 모달 -->
+  <div id="customModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-all duration-300">
+    <div class="bg-white rounded-3xl p-5 max-w-sm w-full mx-4 shadow-2xl border-4 border-pink-200 text-center transform scale-95 transition-all duration-300" id="modalCard">
+      <div id="modalIcon" class="w-12 h-12 rounded-full bg-pink-100 text-pink-600 flex items-center justify-center text-2xl mx-auto mb-1.5">
+        💡
+      </div>
+      <h3 id="modalTitle" class="kids-font text-xl text-slate-800 font-bold mb-1">제목</h3>
+      <p id="modalContent" class="text-xs text-slate-500 leading-relaxed mb-4">내용이 기재됩니다.</p>
+      <button onclick="closeModal()" class="w-full py-2 bg-gradient-to-r from-pink-500 to-yellow-400 text-white font-bold rounded-xl text-xs shadow-md transition-all active:scale-95">
+        탐험 출발하기! 🎈
+      </button>
+    </div>
+  </div>
+
+  <!-- 푸터 (최소화) -->
+  <footer class="bg-white/50 py-1 flex-shrink-0 text-center border-t border-pink-100">
+    <p class="text-[8px] text-pink-400 font-bold">© 2026 i-Mirror 감정 탐험대. 온디바이스 개인정보 안심 AI 엔진 구동.</p>
+  </footer>
+
+  <script>
+    // --- 상태 컨트롤 파라미터 ---
+    let currentStage = 1; 
+    let s1EmotionIndex = 0; 
+    let s2QuizIndex = 0; 
+    let score = 0;
+    let stars = 0;
+    let cameraActive = false;
+    let successLocked = false;
+    let bossHp = 100;
+
+    // 미취학 아동 성공 컷 설정
+    const SUCCESS_THRESHOLD = 60;
+    
+    // 마법 구슬 게이지 축적기
+    let chargeAmount = 0;
+
+    let particles = [];
+    let confettiAnimationFrame = null;
+
+    // 감정 센서 정의
+    const emotions = [
+      { id: 'happy', name: '기쁨', emoji: '😊', desc: '입술꼬리를 양쪽으로 활짝 올리고 예쁜 눈웃음을 보여주세요!' },
+      { id: 'sad', name: '슬픔', emoji: '😢', desc: '입술에 힘을 스르륵 빼고, 입꼬리를 바닥으로 내려주세요.' },
+      { id: 'angry', name: '화남', emoji: '😡', desc: '두 눈썹 사이 미간을 으으응! 하고 바짝 가깝게 모아봐요.' },
+      { id: 'surprise', name: '놀람', emoji: '😲', desc: '눈을 번쩍 크게 뜨고, 입을 동그라미로 벌려줍니다.' }
+    ];
+
+    // 상황 퀴즈 DB
+    const quizzes = [
+      {
+        scenarioEmoji: '🧸💦',
+        scenario: '친구의 아주 소중한 인형의 팔이 쿵 하고 부러져서 친구가 울고 있어요...',
+        question: '슬퍼하는 친구의 아픈 마음에 깊이 공감하는 슬픈 모습(😢)을 보여줄까요?',
+        requiredEmotion: 'sad'
+      },
+      {
+        scenarioEmoji: '🎂🎁',
+        scenario: '친구들이 날 몰래 서프라이즈 파티룸에 초대해서 이쁜 선물을 건넸어요!',
+        question: '친구들에게 너무 감사하며 행복 가득 웃는 기쁨의 미소(😊)를 보여주세요!',
+        requiredEmotion: 'happy'
+      },
+      {
+        scenarioEmoji: '🎈💥',
+        scenario: '알록달록 큰 풍선을 장난감 바늘로 콕! 건드렸더니 펑! 하고 터져버렸어요!',
+        question: '순간 너무 무서워서 깜짝 놀라는 놀람 표정(😲)을 지어볼까요?',
+        requiredEmotion: 'surprise'
+      }
+    ];
+
+    // 다이얼로그 모달 처리
+    function openModal(title, text, icon = '💡') {
+      document.getElementById('modalTitle').innerText = title;
+      document.getElementById('modalContent').innerText = text;
+      document.getElementById('modalIcon').innerText = icon;
+      
+      const modal = document.getElementById('customModal');
+      const card = document.getElementById('modalCard');
+      modal.classList.remove('opacity-0', 'pointer-events-none');
+      card.classList.remove('scale-95');
+      card.classList.add('scale-100');
+      playSound('click');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('customModal');
+      const card = document.getElementById('modalCard');
+      modal.classList.add('opacity-0', 'pointer-events-none');
+      card.classList.remove('scale-100');
+      card.classList.add('scale-95');
+      playSound('click');
+      
+      // 음성 가이드는 배경으로 병렬 실행 (게임 루프 정지 버그 제거)
+      speakCurrentContext();
+    }
+
+    // 신디사이저 효과음
+    let audioCtx = null;
+    function playSound(type) {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+
+        if (type === 'click') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(550, now);
+          osc.frequency.exponentialRampToValueAtTime(120, now + 0.1);
+          gainNode.gain.setValueAtTime(0.12, now);
+          gainNode.gain.linearRampToValueAtTime(0.01, now + 0.1);
+          osc.start(now);
+          osc.stop(now + 0.1);
+        } else if (type === 'tick') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(800, now);
+          gainNode.gain.setValueAtTime(0.1, now);
+          gainNode.gain.linearRampToValueAtTime(0.01, now + 0.05);
+          osc.start(now);
+          osc.stop(now + 0.05);
+        } else if (type === 'success') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(261.63, now); 
+          osc.frequency.setValueAtTime(329.63, now + 0.08); 
+          osc.frequency.setValueAtTime(392.00, now + 0.16); 
+          osc.frequency.setValueAtTime(523.25, now + 0.24); 
+          gainNode.gain.setValueAtTime(0.2, now);
+          gainNode.gain.linearRampToValueAtTime(0.01, now + 0.4);
+          osc.start(now);
+          osc.stop(now + 0.4);
+        } else if (type === 'levelup') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now); 
+          osc.frequency.exponentialRampToValueAtTime(1200, now + 0.4); 
+          gainNode.gain.setValueAtTime(0.15, now);
+          gainNode.gain.linearRampToValueAtTime(0.01, now + 0.4);
+          osc.start(now);
+          osc.stop(now + 0.4);
+        }
+      } catch (e) {}
+    }
+
+    // TTS 가이드 (재생 오류 발생 시에도 흐름이 완벽히 이어지도록 예외 안전 보장)
+    let ttsVoice = null;
+    function speakCurrentContext() {
+      try {
+        if (!window.speechSynthesis) return;
+        window.speechSynthesis.cancel();
+
+        let readText = "";
+        if (currentStage === 1) {
+          const target = emotions[s1EmotionIndex];
+          readText = `${target.name} 마법 훈련 시간입니다. ${target.desc}`;
+        } else if (currentStage === 2) {
+          const q = quizzes[s2QuizIndex];
+          readText = `${q.scenario} ${q.question}`;
+        } else if (currentStage === 3) {
+          readText = `우울 몬스터 뚱이가 나타났습니다! 기쁨 표정 마법을 보여주세요!`;
+        }
+
+        const utterance = new SpeechSynthesisUtterance(readText);
+        utterance.lang = 'ko-KR';
+        utterance.rate = 1.0; 
+        utterance.pitch = 1.25; 
+
+        if (!ttsVoice) {
+          const voices = window.speechSynthesis.getVoices();
+          ttsVoice = voices.find(v => v.lang.includes('ko') || v.lang.includes('KO'));
+        }
+        if (ttsVoice) {
+          utterance.voice = ttsVoice;
+        }
+
+        utterance.onstart = () => {
+          document.getElementById('ttsStatus').innerText = "🔊 퐁이가 동화를 신나게 읽는 중...";
+        };
+        utterance.onend = () => {
+          document.getElementById('ttsStatus').innerText = "💬 이야기를 들었어요! 마법 표정을 보여주세요!";
+        };
+
+        window.speechSynthesis.speak(utterance);
+      } catch (e) {
+        console.warn("TTS Autoplay block bypass active.");
+      }
+    }
+
+    function forceNextStage() {
+      if (currentStage === 1) {
+        currentStage = 2;
+      } else if (currentStage === 2) {
+        currentStage = 3;
+      } else {
+        currentStage = 1;
+        bossHp = 100;
+        document.getElementById('bossHpLabel').innerText = `${bossHp} / 100 HP`;
+        document.getElementById('bossHpBar').style.width = `${bossHp}%`;
+      }
+      playSound('levelup');
+      updateStageUI();
+    }
+
+    function updateStageUI() {
+      const s1 = document.getElementById('stage1-content');
+      const s2 = document.getElementById('stage2-content');
+      const s3 = document.getElementById('stage3-content');
+      const ind1 = document.getElementById('stepIndicator1');
+      const ind2 = document.getElementById('stepIndicator2');
+      const ind3 = document.getElementById('stepIndicator3');
+
+      // 마법 충전량 리셋
+      chargeAmount = 0;
+      updateChargeBar();
+
+      if (currentStage === 1) {
+        s1.classList.remove('hidden');
+        s2.classList.add('hidden');
+        s3.classList.add('hidden');
+        ind1.className = "flex items-center space-x-1 text-yellow-300 scale-105 transition-all";
+        ind2.className = "flex items-center space-x-1 text-purple-200 transition-all";
+        ind3.className = "flex items-center space-x-1 text-purple-200 transition-all";
+        selectPracticeEmotion(0);
+      } 
+      else if (currentStage === 2) {
+        s1.classList.add('hidden');
+        s2.classList.remove('hidden');
+        s3.classList.add('hidden');
+        ind1.className = "flex items-center space-x-1 text-purple-200 transition-all";
+        ind2.className = "flex items-center space-x-1 text-yellow-300 scale-105 transition-all";
+        ind3.className = "flex items-center space-x-1 text-purple-200 transition-all";
+        loadStage2Quiz(0);
+      } 
+      else if (currentStage === 3) {
+        s1.classList.add('hidden');
+        s2.classList.add('hidden');
+        s3.classList.remove('hidden');
+        ind1.className = "flex items-center space-x-1 text-purple-200 transition-all";
+        ind2.className = "flex items-center space-x-1 text-purple-200 transition-all";
+        ind3.className = "flex items-center space-x-1 text-yellow-300 scale-105 transition-all";
+        s1EmotionIndex = 0; 
+        speakCurrentContext();
+      }
+    }
+
+    function selectPracticeEmotion(index) {
+      playSound('click');
+      s1EmotionIndex = index;
+      const target = emotions[index];
+      document.getElementById('s1Heading').innerText = `"${target.emoji} ${target.name} 모습 따라하기!"`;
+      document.getElementById('s1Tip').innerText = target.desc;
+
+      const buttons = document.querySelectorAll('.s1-btn');
+      buttons.forEach((btn, idx) => {
+        if (idx === index) {
+          btn.className = "s1-btn p-1.5 bg-indigo-100 rounded-2xl text-center border-4 border-indigo-500 scale-105 transition-all flex flex-col items-center shadow-inner";
+        } else {
+          btn.className = "s1-btn p-1.5 bg-gray-50 rounded-2xl text-center border border-gray-200 transition-all flex flex-col items-center";
+        }
+      });
+      speakCurrentContext();
+    }
+
+    function loadStage2Quiz(index) {
+      s2QuizIndex = index % quizzes.length;
+      const q = quizzes[s2QuizIndex];
+      document.getElementById('s2ScenarioEmoji').innerText = q.scenarioEmoji;
+      document.getElementById('s2QuizIndexLabel').innerText = `${s2QuizIndex + 1}번 퀴즈`;
+      document.getElementById('s2ScenarioText').innerText = q.scenario;
+      document.getElementById('s2QuestionText').innerText = q.question;
+
+      const mapIdx = emotions.findIndex(e => e.id === q.requiredEmotion);
+      if (mapIdx !== -1) {
+        s1EmotionIndex = mapIdx;
+      }
+      speakCurrentContext();
+    }
+
+    function nextS2Quiz() {
+      playSound('click');
+      loadStage2Quiz(s2QuizIndex + 1);
+    }
+
+    // AI 엔진 시작
+    const webcamElement = document.getElementById('webcam');
+    const meshCanvas = document.getElementById('meshCanvas');
+    const canvasCtx = meshCanvas.getContext('2d');
+    const confettiCanvas = document.getElementById('confettiCanvas');
+    const confettiCtx = confettiCanvas.getContext('2d');
+    const cameraLoader = document.getElementById('cameraLoader');
+
+    function requestCameraInit() {
+      playSound('click');
+      cameraLoader.innerHTML = `
+        <div class="relative mb-2">
+          <div class="w-10 h-10 border-4 border-pink-500 border-t-transparent rounded-full animate-spin"></div>
+        </div>
+        <p class="font-bold text-xs text-pink-600">퐁이가 카메라 거울을 닦아주고 있어요...</p>
+      `;
+      initFaceMeshEngine();
+    }
+
+    function initFaceMeshEngine() {
+      const faceMesh = new FaceMesh({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+      });
+
+      faceMesh.setOptions({
+        maxNumFaces: 1,
+        refineLandmarks: true,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5
+      });
+
+      faceMesh.onResults(onMeshResultsCalculated);
+
+      const camera = new Camera(webcamElement, {
+        onFrame: async () => {
+          if (webcamElement.readyState >= 2) {
+            await faceMesh.send({ image: webcamElement });
+          }
+        },
+        width: 640,
+        height: 480
+      });
+
+      camera.start()
+        .then(() => {
+          cameraActive = true;
+          cameraLoader.classList.add('opacity-0', 'pointer-events-none');
+          document.getElementById('cameraStatus').innerHTML = `
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>
+            미러 스캔 작동 중
+          `;
+          resizeCanvas();
+          window.addEventListener('resize', resizeCanvas);
+          startConfettiEngine();
+          openModal("감정 탐험대 입소를 환영해!", "소리를 크게 켜고 동화를 들은 뒤에 예쁜 얼굴 표정을 거울에 비춰 마법 구슬을 가득 채워봐요!", "🎒");
+        })
+        .catch((err) => {
+          console.error(err);
+          cameraLoader.innerHTML = `
+            <div class="w-8 h-8 bg-red-100 text-red-500 rounded-full flex items-center justify-center text-xl mx-auto mb-1">⚠️</div>
+            <p class="font-bold text-xs text-red-200">카메라가 잠겼거나 권한이 필요해요</p>
+          `;
+        });
+    }
+
+    function resizeCanvas() {
+      meshCanvas.width = webcamElement.clientWidth;
+      meshCanvas.height = webcamElement.clientHeight;
+      confettiCanvas.width = confettiCanvas.clientWidth;
+      confettiCanvas.height = confettiCanvas.clientHeight;
+    }
+
+    // --- 유아 맞춤형 초고감도 표정 분석 필터 ---
+    function onMeshResultsCalculated(results) {
+      if (!cameraActive) return;
+
+      canvasCtx.clearRect(0, 0, meshCanvas.width, meshCanvas.height);
+
+      if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
+        const landmarks = results.multiFaceLandmarks[0];
+
+        drawFaceGuide(landmarks);
+
+        const lipLeft = landmarks[61];
+        const lipRight = landmarks[291];
+        const lipTop = landmarks[13];
+        const lipBottom = landmarks[14];
+        const eyebrowLeftInner = landmarks[55];
+        const eyebrowRightInner = landmarks[285];
+        const eyeLeftTop = landmarks[159];
+        const eyeLeftBottom = landmarks[145];
+        const eyeRightTop = landmarks[386];
+        const eyeRightBottom = landmarks[374];
+
+        const faceScale = getDistance(landmarks[33], landmarks[263]);
+
+        const mouthOpen = getDistance(lipTop, lipBottom) / faceScale;
+        const lipCenterY = (lipTop.y + lipBottom.y) / 2;
+        
+        // 유연한 계산 보정치로 표정 판정을 훨씬 관대하게 상향
+        const mouthSmile = ((lipCenterY - lipLeft.y) + (lipCenterY - lipRight.y)) / 2 / faceScale;
+        const browFrown = getDistance(eyebrowLeftInner, eyebrowRightInner) / faceScale;
+        const eyeOpen = ((getDistance(eyeLeftTop, eyeLeftBottom) + getDistance(eyeRightTop, eyeRightBottom)) / 2) / faceScale;
+
+        let currentTargetId = emotions[s1EmotionIndex].id;
+        let finalPercent = 0;
+
+        if (currentTargetId === 'happy') {
+          // 아주 작게만 웃어도 60% 통과점을 가뿐히 도달하도록 보정 분모 확대
+          const score = (mouthSmile + 0.035) / 0.12; 
+          finalPercent = Math.min(100, Math.max(0, Math.round(score * 100)));
+        } 
+        else if (currentTargetId === 'sad') {
+          // 가만히 표정만 가볍게 늘어뜨려도 즉시 감지
+          const score = (-mouthSmile + 0.035) / 0.1;
+          finalPercent = Math.min(100, Math.max(0, Math.round(score * 100)));
+        } 
+        else if (currentTargetId === 'angry') {
+          const score = (0.35 - browFrown) / 0.07;
+          finalPercent = Math.min(100, Math.max(0, Math.round(score * 100)));
+        } 
+        else if (currentTargetId === 'surprise') {
+          const eyeFactor = (eyeOpen - 0.19) / 0.08;
+          const mouthFactor = (mouthOpen - 0.03) / 0.14;
+          finalPercent = Math.min(100, Math.max(0, Math.round(Math.max(eyeFactor, mouthFactor) * 100)));
+        }
+
+        // 유아 탐정 보너스 가중치 (+20점 즉시 가산)
+        if (finalPercent > 5) {
+          finalPercent = Math.min(100, finalPercent + 20);
+        }
+
+        // 실시간 매치 게이지 업데이트
+        updateProgressBarUI(finalPercent);
+
+        // --- 마법 구슬 게이지 충전 제어 루틴 ---
+        if (!successLocked) {
+          if (finalPercent >= SUCCESS_THRESHOLD) {
+            // 기준 통과 시 프레임별로 충전 구슬 획득! (Hold 1.2초 시 완충)
+            chargeAmount = Math.min(100, chargeAmount + 2.5);
+            document.getElementById('chargingContainer').classList.add('glow-active', 'scale-105');
+          } else {
+            // 표정을 풀 경우 충전량이 천천히 줄어듬 (실패 패널 바로 띄우지 않고 자연스러운 대기)
+            chargeAmount = Math.max(0, chargeAmount - 1.2);
+            document.getElementById('chargingContainer').classList.remove('glow-active', 'scale-105');
+          }
+          updateChargeBar();
+
+          // 충전 완료 시 성공 모듈 발사!
+          if (chargeAmount >= 100) {
+            triggerSuccessAction();
+          }
+        }
+      }
+    }
+
+    function updateChargeBar() {
+      const chargePercent = Math.round(chargeAmount);
+      document.getElementById('chargeLabel').innerText = `${chargePercent}%`;
+    }
+
+    function getDistance(ptA, ptB) {
+      return Math.sqrt(Math.pow(ptA.x - ptB.x, 2) + Math.pow(ptA.y - ptB.y, 2) + Math.pow(ptA.z - ptB.z, 2));
+    }
+
+    function drawFaceGuide(landmarks) {
+      const w = meshCanvas.width;
+      const h = meshCanvas.height;
+
+      const guides = {
+        eyes: [33, 160, 158, 133, 153, 144, 33, 263, 387, 385, 362, 380, 373, 263],
+        mouth: [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146, 61]
+      };
+
+      canvasCtx.lineWidth = 4.5;
+      canvasCtx.lineCap = 'round';
+      canvasCtx.shadowBlur = 6;
+
+      canvasCtx.strokeStyle = '#FF69B4'; 
+      canvasCtx.shadowColor = '#FF69B4';
+      canvasCtx.beginPath();
+      guides.eyes.forEach((idx, i) => {
+        const pt = landmarks[idx];
+        if (i === 0 || i === 7) {
+          canvasCtx.moveTo(pt.x * w, pt.y * h);
+        } else {
+          canvasCtx.lineTo(pt.x * w, pt.y * h);
+        }
+      });
+      canvasCtx.stroke();
+
+      canvasCtx.strokeStyle = '#34D399'; 
+      canvasCtx.shadowColor = '#34D399';
+      canvasCtx.beginPath();
+      guides.mouth.forEach((idx, i) => {
+        const pt = landmarks[idx];
+        if (i === 0) {
+          canvasCtx.moveTo(pt.x * w, pt.y * h);
+        } else {
+          canvasCtx.lineTo(pt.x * w, pt.y * h);
+        }
+      });
+      canvasCtx.stroke();
+
+      const cL = landmarks[234];
+      const cR = landmarks[454];
+      canvasCtx.fillStyle = 'rgba(251, 113, 133, 0.45)'; 
+      canvasCtx.shadowBlur = 12;
+      canvasCtx.shadowColor = '#FB7185';
+      canvasCtx.beginPath();
+      canvasCtx.arc(cL.x * w, cL.y * h, 14, 0, Math.PI * 2);
+      canvasCtx.arc(cR.x * w, cR.y * h, 14, 0, Math.PI * 2);
+      canvasCtx.fill();
+      canvasCtx.shadowBlur = 0;
+    }
+
+    function updateProgressBarUI(percent) {
+      if (successLocked) return;
+      document.getElementById('realtimeMatchPercent').innerText = `${percent}%`;
+      document.getElementById('progressBarLabel').innerText = `${percent}%`;
+      
+      const bar = document.getElementById('matchProgressBar');
+      bar.style.width = `${percent}%`;
+
+      if (percent >= SUCCESS_THRESHOLD) {
+        bar.className = "bg-gradient-to-r from-emerald-400 to-green-500 h-full rounded-full transition-all duration-150 ease-out";
+      } else if (percent >= SUCCESS_THRESHOLD / 2) {
+        bar.className = "bg-gradient-to-r from-yellow-300 to-amber-400 h-full rounded-full transition-all duration-300 ease-out";
+      } else {
+        bar.className = "bg-gradient-to-r from-pink-400 to-yellow-300 h-full rounded-full transition-all duration-300 ease-out";
+      }
+    }
+
+    function triggerSuccessAction() {
+      if (successLocked) return;
+      successLocked = true;
+
+      score += 100;
+      stars += 1;
+      document.getElementById('gameScore').innerText = score;
+      document.getElementById('starCount').innerText = stars;
+
+      playSound('success');
+
+      if (currentStage === 3) {
+        playSound('countdown_end');
+        bossHp = Math.max(0, bossHp - 25);
+        document.getElementById('bossHpLabel').innerText = `${bossHp} / 100 HP`;
+        document.getElementById('bossHpBar').style.width = `${bossHp}%`;
+
+        if (bossHp <= 0) {
+          setTimeout(() => {
+            playSound('levelup');
+            openModal("👑 탐험 마스터 임명장 수여!", "뚱뚱이의 우울함을 마법 미소로 모두 해결했어요! 위대한 감정 마법 대원이 탄생했네요!", "🏆");
+            currentStage = 1; 
+            bossHp = 100;
+            document.getElementById('bossHpLabel').innerText = `${bossHp} / 100 HP`;
+            document.getElementById('bossHpBar').style.width = `${bossHp}%`;
+            updateStageUI();
+            successLocked = false;
+          }, 1500);
+          return;
+        }
+      }
+
+      document.getElementById('successOverlay').classList.remove('opacity-0', 'pointer-events-none');
+      document.getElementById('successOverlay').classList.add('opacity-100');
+      document.getElementById('successCard').classList.remove('scale-75');
+      document.getElementById('successCard').classList.add('scale-100');
+
+      spawnConfettiShower();
+
+      setTimeout(() => {
+        document.getElementById('successOverlay').classList.add('opacity-0', 'pointer-events-none');
+        document.getElementById('successOverlay').classList.remove('opacity-100');
+        document.getElementById('successCard').classList.add('scale-75');
+        document.getElementById('successCard').classList.remove('scale-100');
+
+        updateProgressBarUI(0);
+        chargeAmount = 0;
+        updateChargeBar();
+        successLocked = false;
+
+        if (currentStage === 1) {
+          currentStage = 2;
+          playSound('levelup');
+          openModal("다음 단계로 출발! 👍", "1단계를 이겨내고 2단계 '우정 구조대'로 출동해요! 아파하는 친구들의 마음을 어루만져 주러 가볼까요?", "🎯");
+          updateStageUI();
+        } 
+        else if (currentStage === 2) {
+          if (s2QuizIndex < quizzes.length - 1) {
+            nextS2Quiz();
+          } else {
+            currentStage = 3;
+            playSound('levelup');
+            openModal("👾 심술이의 등장!", "심술 가득한 뚱이가 길을 가로막았어요! 활짝 함박 미소를 보여주고 기쁨 마법을 쏘아보세요!", "🔮");
+            updateStageUI();
+          }
+        } else if (currentStage === 3) {
+          // 보스전 중에는 계속 게이지가 초기화되며 지속 사격하도록 안내
+          speakCurrentContext();
+        }
+      }, 2500);
+    }
+
+    function startConfettiEngine() {
+      function render() {
+        confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += p.gravity;
+          p.angle += p.rotation;
+
+          confettiCtx.save();
+          confettiCtx.translate(p.x, p.y);
+          confettiCtx.rotate(p.angle);
+          confettiCtx.fillStyle = p.color;
+          confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+          confettiCtx.restore();
+
+          if (p.y > confettiCanvas.height) {
+            particles.splice(i, 1);
+            i--;
+          }
+        }
+        confettiAnimationFrame = requestAnimationFrame(render);
+      }
+      render();
+    }
+
+    function spawnConfettiShower() {
+      const palette = ['#FF6B6B', '#4D96FF', '#6BCB77', '#FFD93D', '#FF8AAE', '#D8B4F8', '#AA96DA'];
+      const w = confettiCanvas.width;
+      const h = confettiCanvas.height;
+
+      for (let i = 0; i < 40; i++) {
+        particles.push({
+          x: w / 2,
+          y: h - 20,
+          vx: (Math.random() - 0.5) * 11,
+          vy: -Math.random() * 11 - 5,
+          gravity: 0.28,
+          size: Math.random() * 6 + 6,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          angle: Math.random() * Math.PI * 2,
+          rotation: (Math.random() - 0.5) * 0.25
+        });
+      }
+    }
+
+    window.onload = function() {
+      updateStageUI();
+    };
+  </script>
+</body>
+</html>
+
+```
+
